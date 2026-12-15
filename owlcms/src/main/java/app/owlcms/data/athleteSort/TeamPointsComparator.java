@@ -76,6 +76,8 @@ public class TeamPointsComparator extends AbstractLifterComparator implements Co
 	 */
 	private int comparePointsOrder(Athlete lifter1, Athlete lifter2) {
 		switch (this.rankingType) {
+			case DMP:
+				return Long.compare(lifter1.getDmpScoreInHundredths(), lifter2.getDmpScoreInHundredths());
 			case SNATCH:
 				return Integer.compare(lifter1.getSnatchPoints(), lifter2.getSnatchPoints());
 			case CLEANJERK:

@@ -37,6 +37,7 @@ import com.vaadin.flow.component.HasValue.ValueChangeEvent;
 import com.vaadin.flow.component.HasValue.ValueChangeListener;
 import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.checkbox.CheckboxGroup;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.formlayout.FormLayout;
@@ -91,6 +92,7 @@ import app.owlcms.data.athlete.AthleteMetadataEdit.Opening;
 import app.owlcms.data.athlete.AthleteRepository;
 import app.owlcms.data.athlete.EligibleForIndividualRankingStatus;
 import app.owlcms.data.athlete.Gender;
+import app.owlcms.data.athleteSort.Ranking;
 import app.owlcms.data.athlete.RuleViolationException;
 import app.owlcms.data.athlete.RegistrationEditCheck;
 import app.owlcms.data.athlete.RegistrationTabPolicy;
@@ -1050,6 +1052,15 @@ public final class NAthleteRegistrationFormFactory extends OwlcmsCrudFormFactory
 		boolean hasMixedTeamItems = !getEditedAthlete().getPossibleMixedAgeGroupTeams().isEmpty();
 		this.mixedTeamSpacer.setVisible(hasMixedTeamItems);
 		this.mixedAgeGroupTeamFormItem.setVisible(hasMixedTeamItems);
+
+		if (Championship.findAll().stream()
+		        .anyMatch(c -> c.isMixedTeamEnabled() && c.getMixedTeamScoringSystem() == Ranking.DMP)) {
+			Checkbox dmpForeignLoanField = new Checkbox(Translator.translate("Athlete.DmpForeignLoan"));
+			bindField(this.binder.forField(dmpForeignLoanField), dmpForeignLoanField,
+			        Athlete::isDmpForeignLoan, Athlete::setDmpForeignLoan);
+			layout.add(dmpForeignLoanField);
+			layout.setColspan(dmpForeignLoanField, NB_COLUMNS);
+		}
 
 		this.groupField = new ComboBox<>();
 		bindField(this.binder.forField(this.groupField), this.groupField, Athlete::getGroup, Athlete::setGroup);

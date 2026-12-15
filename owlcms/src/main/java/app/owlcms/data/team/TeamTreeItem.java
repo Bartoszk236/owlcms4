@@ -212,6 +212,8 @@ public class TeamTreeItem {
 			return 0D;
 		}
 		switch (this.scoringSystem) {
+			case DMP:
+				return getDmpScore();
 			case BW_SINCLAIR:
 				return getSinclairScore();
 			case CAT_SINCLAIR:
@@ -264,6 +266,13 @@ public class TeamTreeItem {
 
 	public Double getSinclairScore() {
 		return (this.team != null ? this.team.getSinclairScore() : memberScore(this.athlete::getSinclairForDelta));
+	}
+
+	public Double getDmpScore() {
+		if (this.scoringSystem != Ranking.DMP) {
+			return null;
+		}
+		return this.team != null ? this.team.getDmpScore() : this.athlete.getDmpScoreInHundredths() / 100.0;
 	}
 
 	public Double getQPointsScore() {

@@ -1125,6 +1125,11 @@ public class PAthlete extends Athlete implements IRankHolder {
 	}
 
 	@Override
+	public boolean isDmpForeignLoan() {
+		return this.a.isDmpForeignLoan();
+	}
+
+	@Override
 	public boolean isForcedAsCurrent() {
 		return this.a.isForcedAsCurrent();
 	}

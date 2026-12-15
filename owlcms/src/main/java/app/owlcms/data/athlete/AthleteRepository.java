@@ -552,6 +552,7 @@ public class AthleteRepository {
 	public static void copyMetadata(Athlete storedAthlete, Athlete athleteToSave) {
 		AthleteMetadata.from(storedAthlete).copyTo(athleteToSave);
 		athleteToSave.setMetadataUpdatedAt(storedAthlete.getMetadataUpdatedAt());
+		athleteToSave.setDmpForeignLoan(storedAthlete.isDmpForeignLoan());
 	}
 
 	private static Athlete save(Athlete athleteToSave, boolean noMetadata, Integer clockMillis) {

@@ -113,7 +113,7 @@ public class ScoringSystemSelect extends Select<ScoringSystemSelect.Choice> {
 		case TOTAL -> 0;
 		case GAMX, GAMX_M, GAMX_U, GAMX_A -> 1;
 		case QPOINTS, QAGE, AGEFACTORS -> 2;
-		case BW_SINCLAIR, SMM, ROBI -> 3;
+		case BW_SINCLAIR, SMM, ROBI, DMP -> 3;
 		case CAT_GAMX, CAT_QPOINTS, CAT_SINCLAIR -> 4;
 		case GAMX_S, GAMX_C, GAMX_MS, GAMX_MC -> 5;
 		default -> throw new IllegalArgumentException("Unexpected scoring system: " + ranking);

@@ -1,6 +1,7 @@
-import { html, LitElement, css } from "lit";
+import { html, LitElement } from "lit";
 import { stylesheetHref } from "./stylesheetHref.js";
 import { renderResultsAthleteRow } from "./renderResultsAthleteRow.js";
+import { dmpScoreboardStyles, renderDmpResults, renderDmpTeams } from "./renderDmpScoreboard.js";
 /*******************************************************************************
  * Copyright (c) 2009-2023 Jean-François Lamy
  *
@@ -9,6 +10,8 @@ import { renderResultsAthleteRow } from "./renderResultsAthleteRow.js";
  *******************************************************************************/
 
 class Results extends LitElement {
+  static styles = dmpScoreboardStyles;
+
   static get is() {
     return "results-template";
   }
@@ -19,7 +22,7 @@ class Results extends LitElement {
       <link rel="stylesheet" type="text/css" .href="${stylesheetHref(this, "results")}" />
       <link rel="stylesheet" type="text/css" .href="${stylesheetHref(this, "resultsCustomization")}" />
 
-      <div class="${this.wrapperClasses()}" style="${this.sizeOverride} ${this.colorOverride}">
+      <div class="${this.wrapperClasses()}${this.dmpScoreboard ? " dmpScoreboard" : ""}" style="${this.sizeOverride} ${this.colorOverride}">
         <div class="blockPositioningWrapper">
           <div class="decisionSection" style="${this.decisionSectionStyles()}">
             <div class="dsTimerSlot" style="${this.dsTimerSlotStyles()}">
@@ -91,7 +94,7 @@ class Results extends LitElement {
             <div class="federationlogo"></div>
           </div>
 
-          <table class="${this.athleteClasses()}" style="${this.athleteStyles()}">
+          ${this.dmpScoreboard ? renderDmpResults(this) : html`<table class="${this.athleteClasses()}" style="${this.athleteStyles()}">
             ${this.athletes
               ? html`
                 <tr class="head">
@@ -187,8 +190,8 @@ class Results extends LitElement {
                 </tbody>
               `
               : html``}
-          </table>
-          ${this.records && this.showRecords
+          </table>`}
+          ${this.dmpScoreboard ? renderDmpTeams(this) : this.records && this.showRecords
             ? html`
               <div style="${this.recordsStyles()}">
                 <div class="recordsFiller">&nbsp;</div>
@@ -255,6 +258,8 @@ class Results extends LitElement {
       athletes: { type: Object },
       leaders: { type: Object },
       records: { type: Object },
+      dmpScoreboard: { type: Boolean },
+      dmpTeamStandings: { type: Array },
 
       // mode (mutually exclusive, one of:
       // WAIT INTRO_COUNTDOWN LIFT_COUNTDOWN CURRENT_ATHLETE INTERRUPTION SESSION_DONE CEREMONY

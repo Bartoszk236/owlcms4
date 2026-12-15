@@ -1484,6 +1484,10 @@ public class BaseResults extends LitTemplate
 	}
 
 	protected void setTranslationMap() {
+		this.getElement().setPropertyJson("t", createTranslationMap());
+	}
+
+	protected ObjectNode createTranslationMap() {
 		ObjectNode translations = JsonUtils.object();
 		Enumeration<String> keys = Translator.getKeys();
 		while (keys.hasMoreElements()) {
@@ -1505,7 +1509,7 @@ public class BaseResults extends LitTemplate
 		if (!FeatureSwitch.MEDALISTS_AS_LEADERS.isEffective()) {
 			translations.put("Leaders", Translator.translate("Leaders.PreviousGroups"));
 		}
-		this.getElement().setPropertyJson("t", translations);
+		return translations;
 	}
 
 	protected void setWideTeamNames(boolean wide) {

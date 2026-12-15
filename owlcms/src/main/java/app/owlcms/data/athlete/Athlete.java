@@ -71,6 +71,7 @@ import app.owlcms.data.config.FeatureSwitch;
 import app.owlcms.data.group.DisplayGroup;
 import app.owlcms.data.group.Group;
 import app.owlcms.data.scoring.AgeFactors;
+import app.owlcms.data.scoring.DmpScoring;
 import app.owlcms.data.scoring.GAMX2;
 import app.owlcms.data.scoring.GAMX2.Lift;
 import app.owlcms.data.scoring.GAMX2.Variant;
@@ -184,6 +185,9 @@ public class Athlete {
 			if (copyMetadata) {
 				dest.setLastName(src.getLastName());
 				dest.setFirstName(src.getFirstName());
+				if (copyChanges) {
+					dest.setDmpForeignLoan(src.isDmpForeignLoan());
+				}
 			}
 			dest.setIsoBirthDate(src.getIsoBirthDate());
 
@@ -474,6 +478,8 @@ public class Athlete {
 	private String custom1;
 	private String custom2;
 	private Double customScore;
+	@Column(columnDefinition = "boolean default false")
+	private boolean dmpForeignLoan;
 	@Column(columnDefinition = "boolean default true")
 	private boolean eligibleForIndividualRanking = true;
 
@@ -3293,6 +3299,25 @@ public class Athlete {
 			return getSinclairForDelta();
 		}
 		return getTotal() > 0 ? getSinclairForDelta() : 0.0D;
+	}
+
+	@JsonIgnore
+	public long getDmpScoreInHundredths() {
+		return getDmpResult(Competition.getCurrent().getCompetitionDate()).scoreInHundredths();
+	}
+
+	public DmpScoring.Result getDmpResult(LocalDate competitionDate) {
+		Integer birthYear = getYearOfBirth();
+		Integer age = birthYear != null && competitionDate != null ? competitionDate.getYear() - birthYear : null;
+		return DmpScoring.score(getBodyWeight(), getBestSnatch(), getBestCleanJerk(), getGender(), age, isDmpForeignLoan());
+	}
+
+	public boolean isDmpForeignLoan() {
+		return this.dmpForeignLoan;
+	}
+
+	public void setDmpForeignLoan(boolean dmpForeignLoan) {
+		this.dmpForeignLoan = dmpForeignLoan;
 	}
 
 	/**

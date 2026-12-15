@@ -79,6 +79,7 @@ import app.owlcms.data.jpa.JPAService;
 import app.owlcms.data.team.TeamResultsDisplayRules;
 import app.owlcms.data.team.TeamSelectionDisplayRules;
 import app.owlcms.data.team.TeamSelectionTreeData;
+import app.owlcms.data.team.TeamRanker;
 import app.owlcms.data.team.TeamResultsTreeData;
 import app.owlcms.data.team.TeamTreeItem;
 import app.owlcms.data.team.TeamRosterValidation;
@@ -1891,6 +1892,73 @@ public class ChampionshipTest {
                 .collect(Collectors.toSet());
         assertEquals("Team Results export team items should match counted mixed members",
                 expectedCountedIds, exportedItemIds);
+    }
+
+    @Test
+    public void dmpMixedTeamsExportTheFiveHighestEligibleScores() throws Exception {
+        Championship senior = ChampionshipRepository.findByName("Senior");
+        Map<String, List<Participation>> roster = selectMixedTeamMembers(senior, 3, 3);
+        applyMixedTeamMemberships(senior, roster);
+        configureMixedTeamRules(senior, true, null, Ranking.DMP, null, null, null);
+
+        // The shared fixture does not contain dates of birth.
+        Map<Long, String> originalBirthDates = new HashMap<>();
+        JPAService.runInTransaction(em -> {
+            roster.values().stream().flatMap(List::stream)
+                    .map(participation -> participation.getAthlete().getId()).distinct().forEach(id -> {
+                        Athlete athlete = em.find(Athlete.class, id);
+                        originalBirthDates.put(id, athlete.getIsoBirthDate());
+                        athlete.setYearOfBirth(2000);
+                    });
+            return null;
+        });
+
+        try {
+            assertEquals(5, senior.getConfiguredTeamSize(null, Gender.MF));
+            assertEquals(6, senior.getConfiguredTeamSize(null, null));
+
+            TeamResultsTreeData results = new TeamResultsTreeData(null, senior, Gender.MF, Ranking.DMP, false);
+            List<TeamTreeItem> teams = TeamRanker.sortAndRank(results.getTeamItemsByGender().get(Gender.MF),
+                    TeamTreeItem.scoreComparator);
+            assertTrue("fixture must exercise the five-member cap", teams.stream()
+                    .anyMatch(team -> team.getTeamMembers().stream().filter(member -> member.getScore() > 0).count() > 5));
+
+            for (TeamTreeItem team : teams) {
+                List<Double> bestFive = team.getTeamMembers().stream()
+                        .map(member -> Ranking.getRankingValue(member.getAthlete(), Ranking.DMP))
+                        .filter(score -> score > 0)
+                        .sorted(Comparator.reverseOrder())
+                        .limit(5)
+                        .toList();
+                assertEquals(bestFive, team.getCountedTeamMembers().stream().map(TeamTreeItem::getScore).toList());
+                assertEquals(bestFive.stream().mapToDouble(Double::doubleValue).sum(), team.getScore(), 0.0001);
+            }
+
+            try (Workbook workbook = createGeneratedTeamResultsWorkbook(senior, Gender.MF)) {
+                var sheet = workbook.getSheet("Mixed");
+                assertEquals(teams.getFirst().getScore(), sheet.getRow(2).getCell(6).getNumericCellValue(), 0.0001);
+                assertEquals("DMP", sheet.getRow(3).getCell(6).getStringCellValue());
+            }
+
+            TeamTreeItem leadingTeam = teams.getFirst();
+            Group activeGroup = leadingTeam.getCountedTeamMembers().getFirst().getAthlete().getGroup();
+            boolean wasDone = setGroupDone(activeGroup.getId(), false);
+            try {
+                var liveResults = new TeamResultsTreeData(null, senior, Gender.MF, Ranking.DMP, true);
+                TeamTreeItem liveLeadingTeam = liveResults.getTeamItemsByGender().get(Gender.MF).stream()
+                        .filter(team -> leadingTeam.getName().equals(team.getName())).findFirst().orElseThrow();
+                assertEquals(leadingTeam.getScore(), liveLeadingTeam.getScore(), 0.0001);
+                assertTrue(liveLeadingTeam.getCountedTeamMembers().stream()
+                        .anyMatch(member -> !member.isDone()));
+            } finally {
+                setGroupDone(activeGroup.getId(), wasDone);
+            }
+        } finally {
+            JPAService.runInTransaction(em -> {
+                originalBirthDates.forEach((id, date) -> em.find(Athlete.class, id).setIsoBirthDate(date));
+                return null;
+            });
+        }
     }
 
     @Test

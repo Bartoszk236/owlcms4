@@ -233,14 +233,14 @@ public class TopTeamsSinclair extends AbstractTop {
 		return (suffix != null ? " &ndash; " + suffix : "");
 	}
 
-	private String formatDouble(double d) {
+	private String formatDouble(double d, int decimals) {
 		if (this.floatFormat == null) {
 			this.floatFormat = new DecimalFormat();
 			this.floatFormat.setMinimumIntegerDigits(1);
-			this.floatFormat.setMaximumFractionDigits(3);
-			this.floatFormat.setMinimumFractionDigits(3);
 			this.floatFormat.setGroupingUsed(false);
 		}
+		this.floatFormat.setMinimumFractionDigits(decimals);
+		this.floatFormat.setMaximumFractionDigits(decimals);
 		return this.floatFormat.format(d);
 	}
 
@@ -260,7 +260,7 @@ public class TopTeamsSinclair extends AbstractTop {
 		ja.put("team", t.getName());
 		ja.put("counted", formatInt(t.getCounted()));
 		ja.put("size", formatInt((int) t.getSize()));
-		ja.put("score", formatDouble(t.getScore()));
+		ja.put("score", formatDouble(t.getScore(), t.getGender() == Gender.MF && isDmpMixedTeam() ? 2 : 3));
 		ja.put("points", formatInt(t.getPoints()));
 	}
 
@@ -335,15 +335,20 @@ public class TopTeamsSinclair extends AbstractTop {
 		}
 
 		if (gender == null || gender == Gender.MF) {
+			String mixedScoringTitle = isDmpMixedTeam() ? Ranking.getScoringTitle(Ranking.DMP) : ssText;
 			this.getElement().setProperty("topTeamsMixed",
 			        this.mixedTeams != null && this.mixedTeams.size() > 0
-			                ? Translator.translate("Scoreboard.TopTeamsMixed", ssText) + computeAgeGroupSuffix()
+			                ? Translator.translate("Scoreboard.TopTeamsMixed", mixedScoringTitle) + computeAgeGroupSuffix()
 			                : "");
 			this.getElement().setPropertyJson("mixedTeams", getTeamsJson(this.mixedTeams, false));
 		} else {
 			this.getElement().setPropertyJson("topTeamsMixed", JsonUtils.nullNode());
 			this.getElement().setPropertyJson("mixedTeams", JsonUtils.nullNode());
 		}
+	}
+
+	private boolean isDmpMixedTeam() {
+		return getChampionship() != null && getChampionship().getMixedTeamScoringSystem() == Ranking.DMP;
 	}
 
 }

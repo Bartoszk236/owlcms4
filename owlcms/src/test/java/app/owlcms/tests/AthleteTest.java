@@ -30,6 +30,7 @@ import app.owlcms.data.agegroup.ChampionshipType;
 import app.owlcms.data.athlete.Athlete;
 import app.owlcms.data.athlete.Gender;
 import app.owlcms.data.athlete.RuleViolationException;
+import app.owlcms.data.athleteSort.Ranking;
 import app.owlcms.data.category.Category;
 import app.owlcms.data.category.Participation;
 import app.owlcms.data.category.CategoryRepository;
@@ -79,6 +80,31 @@ public class AthleteTest {
         Category registrationCategory = CategoryRepository.findByCode("Open_M73");
         athlete.setEligibleCategories(new LinkedHashSet<>(Arrays.asList(registrationCategory)));
         athlete.computeCategory(registrationCategory);
+    }
+
+    @Test
+    public void dmpUsesTheStoredCompetitionYearAndSkipsTheBonusForForeignLoans() {
+        Competition competition = Competition.getCurrent();
+        LocalDate originalDate = competition.getCompetitionDate();
+        athlete.setValidation(false);
+        athlete.setGender(Gender.F);
+        athlete.setBodyWeight(47.1);
+        athlete.setYearOfBirth(2007);
+        athlete.setSnatch1ActualLift("56");
+        athlete.setCleanJerk1ActualLift("74");
+        try {
+            competition.setCompetitionDate(LocalDate.of(2026, 2, 14));
+            assertEquals(355.67, Ranking.getRankingValue(athlete, Ranking.DMP), 0.001);
+            athlete.setDmpForeignLoan(true);
+            assertEquals(345.67, Ranking.getRankingValue(athlete, Ranking.DMP), 0.001);
+            athlete.setDmpForeignLoan(false);
+            competition.setCompetitionDate(LocalDate.of(2028, 2, 14));
+            assertEquals(345.67, Ranking.getRankingValue(athlete, Ranking.DMP), 0.001);
+            competition.setCompetitionDate(LocalDate.of(2026, 2, 14));
+            assertEquals(355.67, Ranking.getRankingValue(athlete, Ranking.DMP), 0.001);
+        } finally {
+            competition.setCompetitionDate(originalDate);
+        }
     }
 
     @Test

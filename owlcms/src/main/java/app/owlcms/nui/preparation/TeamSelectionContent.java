@@ -600,7 +600,8 @@ public class TeamSelectionContent extends BaseContent
 			return Integer.toString(count);
 		}
 
-		boolean warn = champ.isExplicitMixedTeamMembers() && exceedsCap(count, champ.getExplicitTeamSize());
+		boolean warn = (champ.isExplicitMixedTeamMembers() || champ.getMixedTeamScoringSystem() == Ranking.DMP)
+		        && exceedsCap(count, champ.getConfiguredTeamSize(getAgeGroupPrefix(), null));
 
 		return warn ? count + "\u26a0" : Integer.toString(count);
 	}

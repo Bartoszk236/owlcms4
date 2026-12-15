@@ -6,9 +6,12 @@
  *******************************************************************************/
 package app.owlcms.displays.scoreboard;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.ResourceBundle;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -18,12 +21,14 @@ import org.slf4j.LoggerFactory;
 
 import com.google.common.eventbus.Subscribe;
 import com.vaadin.flow.component.AttachEvent;
+import com.vaadin.flow.component.DetachEvent;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.Tag;
 import com.vaadin.flow.component.dependency.JsModule;
 import com.vaadin.flow.component.template.Id;
 
 import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import app.owlcms.components.elements.AthleteTimerElement;
 import app.owlcms.components.elements.BreakTimerElement;
@@ -33,6 +38,7 @@ import app.owlcms.components.elements.StopwatchTimerElement;
 import app.owlcms.data.agegroup.AgeGroup;
 import app.owlcms.data.agegroup.Championship;
 import app.owlcms.data.athlete.Athlete;
+import app.owlcms.data.athleteSort.Ranking;
 import app.owlcms.data.category.Category;
 import app.owlcms.data.competition.Competition;
 import app.owlcms.data.config.FeatureSwitch;
@@ -91,6 +97,9 @@ public class Results extends BaseResults implements DecisionBlockState.DecisionS
 	        });
 	private final DecisionBlockState decisionBlock = new DecisionBlockState(this);
 	private ScheduledFuture<?> reviewTimeoutFuture;
+	private ScheduledFuture<?> dmpTeamRefresh;
+	private List<Championship> dmpChampionships = List.of();
+	private LocalDate dmpCompetitionDate;
 	private final Logger uiEventLogger = (Logger) LoggerFactory.getLogger("UI" + this.logger.getName());
 
 	public Results() {
@@ -209,12 +218,107 @@ public class Results extends BaseResults implements DecisionBlockState.DecisionS
 	protected void onAttach(AttachEvent attachEvent) {
 		super.onAttach(attachEvent);
 		FieldOfPlay fop = getFop();
+		updateDmpScoreboard(fop);
 		if (fop != null) {
 			this.getElement().setProperty("projectedRankClockStopped", fop.getState() == FOPState.TIME_STOPPED);
 		}
 		if (isDecisionSectionEnabled()) {
 			syncStateFromFop(fop);
 		}
+	}
+
+	@Override
+	protected void onDetach(DetachEvent detachEvent) {
+		stopDmpTeamRefresh();
+		super.onDetach(detachEvent);
+	}
+
+	@Override
+	protected void updateDisplay(String liftType, FieldOfPlay fop) {
+		updateDmpScoreboard(fop);
+		super.updateDisplay(liftType, fop);
+	}
+
+	@Override
+	protected void getAthleteJson(Athlete athlete, ObjectNode row, Category category, int liftOrderRank, FieldOfPlay fop) {
+		super.getAthleteJson(athlete, row, category, liftOrderRank, fop);
+		putDmpScores(athlete, row);
+	}
+
+	@Override
+	protected ObjectNode createTranslationMap() {
+		ObjectNode translations = super.createTranslationMap();
+		if (supportsDmpScoreboard()) {
+			addDmpTranslationFallbacks(translations, Translator.getLocale());
+		}
+		return translations;
+	}
+
+	static void addDmpTranslationFallbacks(ObjectNode translations, Locale locale) {
+		// Local translation CSVs can predate the DMP scoreboard.
+		ResourceBundle labels = ResourceBundle.getBundle("i18n.dmpScoreboard", locale,
+		        ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_PROPERTIES));
+		for (String key : labels.keySet()) {
+			if (translations.path(key).asString("").isBlank()) {
+				translations.put(key, labels.getString(key));
+			}
+		}
+	}
+
+	protected void putDmpScores(Athlete athlete, ObjectNode row) {
+		if (!this.dmpChampionships.isEmpty()) {
+			var result = athlete.getDmpResult(this.dmpCompetitionDate);
+			row.put("dmpPointsPerKilogram", result.pointsPerKilogram());
+			row.put("dmpAgeBonus", result.ageBonus());
+			row.put("dmpPoints", result.scoreInHundredths() / 100.0);
+		}
+	}
+
+	private void updateDmpScoreboard(FieldOfPlay fop) {
+		if (fop == null || !supportsDmpScoreboard()) {
+			return;
+		}
+		var scoreboardChampionships = fop.getScoreboardChampionships();
+		if (scoreboardChampionships.isEmpty()) {
+			scoreboardChampionships = fop.getActiveChampionships();
+		}
+		List<Championship> championships = scoreboardChampionships.stream()
+		        .filter(c -> c.isMixedTeamEnabled() && c.getMixedTeamScoringSystem() == Ranking.DMP)
+		        .sorted()
+		        .toList();
+		if (!championships.isEmpty()) {
+			this.dmpCompetitionDate = Competition.getCurrent().getCompetitionDate();
+		}
+		getElement().setProperty("dmpScoreboard", !championships.isEmpty());
+		if (championships.equals(this.dmpChampionships)) {
+			return;
+		}
+
+		stopDmpTeamRefresh();
+		this.dmpChampionships = championships;
+		getElement().setPropertyJson("dmpTeamStandings", JsonUtils.nullNode());
+		UI ui = getUI().orElse(null);
+		if (ui != null && !championships.isEmpty()) {
+			this.dmpTeamRefresh = DmpTeamStandings.refresh(championships, standings ->
+			        ui.access(() -> {
+				        if (isAttached() && this.dmpChampionships == championships) {
+					        getElement().setPropertyJson("dmpTeamStandings", standings);
+				        }
+			        }));
+		}
+	}
+
+	private boolean supportsDmpScoreboard() {
+		String template = getElement().getTag();
+		return "results-template".equals(template) || "resultsfull-template".equals(template);
+	}
+
+	private void stopDmpTeamRefresh() {
+		if (this.dmpTeamRefresh != null) {
+			this.dmpTeamRefresh.cancel(false);
+			this.dmpTeamRefresh = null;
+		}
+		this.dmpChampionships = List.of();
 	}
 
 	@Override

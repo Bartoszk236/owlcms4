@@ -48,6 +48,7 @@ public class Team {
 	private String name;
 	private int points = 0;
 	private double sinclairScore = 0.0D;
+	private long dmpScoreInHundredths;
 	private double catSinclairScore = 0.0D;
 	private double catQPointsScore = 0.0D;
 	private double catGamxScore = 0.0D;
@@ -117,6 +118,8 @@ public class Team {
 
 	public Double getScore() {
 		switch (this.scoringSystem) {
+			case DMP:
+				return getDmpScore();
 			case BW_SINCLAIR:
 				return getSinclairScore();
 			case CAT_SINCLAIR:
@@ -149,6 +152,14 @@ public class Team {
 
 	public Double getQMasters() {
 		return this.qMasters;
+	}
+
+	public double getDmpScore() {
+		return this.dmpScoreInHundredths / 100.0;
+	}
+
+	void addDmpScore(long scoreInHundredths) {
+		this.dmpScoreInHundredths += scoreInHundredths;
 	}
 
 	public double getSinclairScore() {

@@ -517,6 +517,8 @@ public class TeamResultsContent extends BaseContent
 			return t -> 0D;
 		}
 		switch (ranking) {
+			case DMP:
+				return TeamTreeItem::getDmpScore;
 			case BW_SINCLAIR:
 				return TeamTreeItem::getSinclairScore;
 			case QPOINTS:
@@ -583,7 +585,7 @@ public class TeamResultsContent extends BaseContent
 					return "";
 				}
 				Double val = getter.apply(t);
-				return val != null ? formatDouble(val, 3) : "";
+				return val != null ? formatDouble(val, ranking == Ranking.DMP ? 2 : 3) : "";
 			})
 					.setHeader(Ranking.getScoringTitle(ranking))
 					.setComparator((a, b) -> ObjectUtils.compare(getter.apply(a), getter.apply(b), false))
@@ -606,10 +608,10 @@ public class TeamResultsContent extends BaseContent
 		if (this.floatFormat == null) {
 			this.floatFormat = new DecimalFormat();
 			this.floatFormat.setMinimumIntegerDigits(1);
-			this.floatFormat.setMaximumFractionDigits(decimals);
-			this.floatFormat.setMinimumFractionDigits(decimals);
 			this.floatFormat.setGroupingUsed(false);
 		}
+		this.floatFormat.setMinimumFractionDigits(decimals);
+		this.floatFormat.setMaximumFractionDigits(decimals);
 		return this.floatFormat.format(d);
 	}
 

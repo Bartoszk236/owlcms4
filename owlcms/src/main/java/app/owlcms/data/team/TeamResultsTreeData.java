@@ -26,6 +26,7 @@ import app.owlcms.data.athlete.AthleteRepository;
 import app.owlcms.data.athlete.Gender;
 import app.owlcms.data.athleteSort.AthleteSorter;
 import app.owlcms.data.athleteSort.Ranking;
+import app.owlcms.data.scoring.DmpScoring;
 import app.owlcms.data.category.Category;
 import app.owlcms.data.competition.Competition;
 import app.owlcms.data.group.Group;
@@ -107,6 +108,7 @@ public class TeamResultsTreeData extends TreeData<TeamTreeItem> {
 		String key = computeGenderKey(gender) + "Team"
 		        + (ageGroupPrefix != null ? ageGroupPrefix : ageDivision.getName());
 		Ranking rankingForGender = getRankingForGender(gender);
+		boolean dmp = rankingForGender == Ranking.DMP;
 		this.logger.debug("looking for {} in {}", key, this.reportingBeans.keySet());
 
 		@SuppressWarnings("unchecked")
@@ -164,19 +166,24 @@ public class TeamResultsTreeData extends TreeData<TeamTreeItem> {
 					Integer memberPoints = explicitMixedTeamCompetition
 					        ? member.getConfiguredRawPoints()
 					        : member.getConfiguredPoints();
-					int counted = mixedTeamCompetition
+				int counted = dmp ? curTeam.getCounted() : mixedTeamCompetition
 					        ? getMixedCounted(normalizedTeamName, a.getGender(), mixedCountedByTeam,
 					                mixedCountedByTeamAndGender)
 					        : curTeam.getCounted();
-					Integer maxCount = mixedTeamCompetition ? getMixedTopNTeamSize(a.getGender()) : getTopNTeamSize(a.getGender());
+				int maxCount = dmp ? DmpScoring.SCORING_MEMBERS
+				        : mixedTeamCompetition ? getMixedTopNTeamSize(a.getGender()) : getTopNTeamSize(a.getGender());
 					boolean b = counted < maxCount;
 					boolean c = memberPoints != null && memberPoints > 0;
-					boolean countedForTeam = b && groupIsDone && (!pointsBasedTeamCompetition || c);
+				long dmpScore = dmp ? a.getDmpScoreInHundredths() : 0;
+				boolean countedForTeam = b && (dmp
+				        ? dmpScore > 0 && (groupIsDone || includeNotDone)
+				        : groupIsDone && (!pointsBasedTeamCompetition || c));
 					if (groupIsDone && b && c) {
 						curTeam.setPoints(curTeam.getPoints() + Math.round(memberPoints));
 					}
 					member.setCountedForTeam(countedForTeam);
 					if (countedForTeam) {
+					curTeam.addDmpScore(dmpScore);
 						curTeam.setTotalOnlyPoints(curTeam.getTotalOnlyPoints() + member.getRawTotalPoints());
 						curTeam.setSinclairScore(curTeam.getSinclairScore() + member.getSinclairScore());
 						curTeam.setCatSinclairScore(curTeam.getCatSinclairScore() + member.getCatSinclairMetric());

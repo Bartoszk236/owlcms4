@@ -36,6 +36,7 @@ import app.owlcms.audit.AuditOrigin;
 import app.owlcms.data.competition.Competition;
 import app.owlcms.data.athlete.Gender;
 import app.owlcms.data.athleteSort.Ranking;
+import app.owlcms.data.scoring.DmpScoring;
 import app.owlcms.data.athleteSort.RankingConfig;
 import app.owlcms.data.config.FeatureSwitch;
 import app.owlcms.data.config.TcrrCompliance;
@@ -761,6 +762,9 @@ public class Championship implements Comparable<Championship>, Serializable {
 
 	@JsonIgnore
 	public int getMixedTeamSize(String ageGroupPrefix) {
+		if (this.mixedTeamScoringSystem == Ranking.DMP) {
+			return DmpScoring.SCORING_MEMBERS;
+		}
 		Integer topNMixed = positiveCap(this.mixedBestN);
 		if (topNMixed != null) {
 			return topNMixed;
@@ -952,6 +956,9 @@ public class Championship implements Comparable<Championship>, Serializable {
 	}
 
 	private int getRosterSizeLimit(String ageGroupPrefix, Gender gender) {
+		if (gender == Gender.MF && this.mixedTeamScoringSystem == Ranking.DMP) {
+			return DmpScoring.MAX_ROSTER_SIZE;
+		}
 		if (gender == Gender.MF && this.explicitMixedTeamMembers) {
 			return getExplicitTeamSize();
 		}

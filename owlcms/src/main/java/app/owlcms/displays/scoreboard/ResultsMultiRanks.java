@@ -94,6 +94,7 @@ public class ResultsMultiRanks extends Results {
 		ja.put("subCategory", a.getSubCategory());
 
 		putRankData(a, ja, false);
+		putDmpScores(a, ja);
 
 		ja.put("bodyWeight", getBodyWeightValue(a));
 		ja.put("custom1", a.getCustom1() != null ? a.getCustom1() : "");

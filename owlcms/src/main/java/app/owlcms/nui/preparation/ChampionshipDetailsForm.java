@@ -293,13 +293,16 @@ public class ChampionshipDetailsForm extends VerticalLayout {
 		mixedMethodField.setEnabled(championship.isMixedTeamEnabled());
 		mixedLayout.addFormItem(mixedMethodField, Translator.translate("Championship.teamRankingMethod"));
 
-		ScoringSystemSelect mixedTeamScoringSystemField = createRankingSelect(RankingConfig.getScoringRankingsInDisplayOrder(), null);
+		List<Ranking> mixedRankings = new ArrayList<>(RankingConfig.getScoringRankingsInDisplayOrder());
+		mixedRankings.add(Ranking.DMP);
+		ScoringSystemSelect mixedTeamScoringSystemField = createRankingSelect(mixedRankings, null);
 		mixedTeamScoringSystemField.setRanking(championship.getMixedTeamScoringSystem());
 		Checkbox mixedTeamScoresWithoutTotalField = new Checkbox(
 		        Translator.translate("Championship.teamScoresWithoutTotal"),
 		        championship.isMixedTeamScoresWithoutTotal());
 		Consumer<Boolean> enableMixedTeamScoring = enabled -> {
 			mixedTeamScoringSystemField.setEnabled(enabled);
+			mixedTeamScoresWithoutTotalField.setVisible(mixedTeamScoringSystemField.getRanking() != Ranking.DMP);
 			mixedTeamScoresWithoutTotalField.setEnabled(enabled);
 		};
 		enableMixedTeamScoring.accept(championship.isMixedTeamEnabled() && SUM_OF_SCORES.equals(mixedMethodInitial));
@@ -307,11 +310,13 @@ public class ChampionshipDetailsForm extends VerticalLayout {
 		        Translator.translate("Championship.teamScoringSystem"));
 
 		RadioButtonGroup<String> mixedSelectionField = new RadioButtonGroup<>();
-		mixedSelectionField.setItems(List.of(
+		List<String> mixedSelectionModes = List.of(
 		        MIXED_SELECTION_COMBINED,
 		        MIXED_SELECTION_EXPLICIT,
 		        MIXED_SELECTION_OVERALL,
-		        MIXED_SELECTION_PER_GENDER));
+		        MIXED_SELECTION_PER_GENDER);
+		List<String> dmpSelectionModes = List.of(MIXED_SELECTION_COMBINED, MIXED_SELECTION_EXPLICIT);
+		mixedSelectionField.setItems(mixedSelectionModes);
 		mixedSelectionField.setItemLabelGenerator(this::translateMixedSelectionMode);
 		mixedSelectionField.setWidthFull();
 		mixedSelectionField.setValue(determineMixedSelectionMode(championship));
@@ -355,6 +360,7 @@ public class ChampionshipDetailsForm extends VerticalLayout {
 		Runnable refreshMixedSelectionFieldState = () -> {
 			boolean mixedEnabled = Boolean.TRUE.equals(mixedTeamEnabledField.getValue());
 			boolean enableSelectedMode = mixedEnabled;
+			boolean dmp = mixedTeamScoringSystemField.getRanking() == Ranking.DMP;
 			String mixedSelectionMode = mixedSelectionField.getValue();
 			boolean explicitSelection = MIXED_SELECTION_EXPLICIT.equals(mixedSelectionMode);
 			boolean overallSelection = MIXED_SELECTION_OVERALL.equals(mixedSelectionMode);
@@ -363,8 +369,8 @@ public class ChampionshipDetailsForm extends VerticalLayout {
 			mixedSelectionField.setVisible(mixedEnabled);
 			mixedSelectionField.setEnabled(enableSelectedMode);
 
-			explicitTeamSizeItem.setVisible(mixedEnabled && explicitSelection);
-			explicitTeamSizeField.setEnabled(enableSelectedMode && explicitSelection);
+			explicitTeamSizeItem.setVisible(mixedEnabled && explicitSelection && !dmp);
+			explicitTeamSizeField.setEnabled(enableSelectedMode && explicitSelection && !dmp);
 
 			mixedBestNItem.setVisible(mixedEnabled && overallSelection);
 			mixedBestNField.setEnabled(enableSelectedMode && overallSelection);
@@ -375,6 +381,19 @@ public class ChampionshipDetailsForm extends VerticalLayout {
 			mixedWomensBestNItem.setVisible(mixedEnabled && perGenderSelection);
 			mixedWomensBestNField.setEnabled(enableSelectedMode && perGenderSelection);
 		};
+
+		Runnable updateMixedSelectionModes = () -> {
+			boolean dmp = mixedTeamScoringSystemField.getRanking() == Ranking.DMP;
+			String currentSelection = mixedSelectionField.getValue();
+			List<String> availableModes = dmp ? dmpSelectionModes : mixedSelectionModes;
+			mixedSelectionField.setItems(availableModes);
+			mixedSelectionField.setValue(currentSelection != null && availableModes.contains(currentSelection)
+			        ? currentSelection : MIXED_SELECTION_COMBINED);
+			enableMixedTeamScoring.accept(mixedTeamEnabledField.getValue() && SUM_OF_SCORES.equals(mixedMethodField.getValue()));
+			refreshMixedSelectionFieldState.run();
+		};
+		mixedTeamScoringSystemField.addValueChangeListener(e -> updateMixedSelectionModes.run());
+		updateMixedSelectionModes.run();
 
 		mixedSelectionField.addValueChangeListener(e -> {
 			if (!e.isFromClient()) {
@@ -423,7 +442,8 @@ public class ChampionshipDetailsForm extends VerticalLayout {
 			String mixedSelectionMode = mixedSelectionField.getValue();
 			boolean mixedEnabled = Boolean.TRUE.equals(mixedTeamEnabledField.getValue());
 			boolean valid = validateChampionshipName(nameField, updatedName, templateMode);
-			if (mixedEnabled && MIXED_SELECTION_EXPLICIT.equals(mixedSelectionMode)
+			if (mixedEnabled && mixedTeamScoringSystemField.getRanking() != Ranking.DMP
+			        && MIXED_SELECTION_EXPLICIT.equals(mixedSelectionMode)
 			        && (explicitTeamSizeField.getValue() == null || explicitTeamSizeField.getValue() <= 0)) {
 				explicitTeamSizeField.setInvalid(true);
 				explicitTeamSizeField.setErrorMessage(Translator.translate("ThisFieldIsRequired"));

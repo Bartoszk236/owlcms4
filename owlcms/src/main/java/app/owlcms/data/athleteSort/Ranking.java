@@ -49,6 +49,7 @@ public enum Ranking {
 	CAT_GAMX("CatGAMX", true), // GAMX computed at category boundary
 	
 	ROBI("Robi", true), // IWF ROBI
+	DMP("DMP", false), // Polish Team Championships, available for mixed team scoring
 ;
 
 	public static Map<String, Ranking> rankingByReportingName = new HashMap<>();
@@ -136,6 +137,9 @@ public enum Ranking {
 				break;
 			case BW_SINCLAIR:
 				d = curLifter.getSinclairForDelta();
+				break;
+			case DMP:
+				d = curLifter.getDmpScoreInHundredths() / 100.0;
 				break;
 			case CAT_SINCLAIR:
 				d = curLifter.getCategorySinclairForDelta();
@@ -229,6 +233,9 @@ public enum Ranking {
 			case BW_SINCLAIR:
 				d = curLifter.getSinclair();
 				break;
+			case DMP:
+				d = curLifter.getDmpScoreInHundredths() / 100.0;
+				break;
 			case CAT_SINCLAIR:
 				d = curLifter.getCategorySinclair();
 				break;
@@ -291,6 +298,7 @@ public enum Ranking {
 			return Translator.translate("Score");
 		}
 		switch (rankingType) {
+			case DMP:
 			case ROBI:
 			case CUSTOM:
 			case BW_SINCLAIR:
@@ -321,6 +329,7 @@ public enum Ranking {
 			return Translator.translate("Score");
 		}
 		switch (rankingType) {
+			case DMP:
 			case ROBI:
 			case CUSTOM:
 			case BW_SINCLAIR:
