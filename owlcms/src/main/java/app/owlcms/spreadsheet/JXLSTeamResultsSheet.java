@@ -39,6 +39,7 @@ import app.owlcms.i18n.Translator;
 public class JXLSTeamResultsSheet extends JXLSWorkbookStreamSource {
 
 	private static final long serialVersionUID = 1L;
+	private static final String DMP_PROTOCOL_TEMPLATE = "/Protokol-DMP-PZPC-A4.xlsx";
 	private Logger logger = LoggerFactory.getLogger(JXLSTeamResultsSheet.class);
 
 	/** Track which gender groups are present so postProcess can remove empty sheets. */
@@ -64,6 +65,10 @@ public class JXLSTeamResultsSheet extends JXLSWorkbookStreamSource {
 		Championship championship = getChampionship();
 		String ageGroupPrefix = getAgeGroupPrefix();
 		Gender gender = getGender();
+		if (isDmpProtocol()) {
+			DmpTeamProtocol.populate(getReportingBeans(), championship, ageGroupPrefix, gender);
+			return;
+		}
 
 		// Each gender group uses its own ranking from the championship.
 		// Gendered (M/W) tabs use championship.teamScoringSystem.
@@ -168,6 +173,10 @@ public class JXLSTeamResultsSheet extends JXLSWorkbookStreamSource {
 
 	@Override
 	protected void postProcess(Workbook workbook) {
+		if (isDmpProtocol()) {
+			DmpTeamProtocol.formatPrintout(workbook);
+			return;
+		}
 		// Remove empty sheets (iterate backwards to keep indices stable)
 		// Template sheet order: 0=Men, 1=Women, 2=Mixed
 		if (!this.hasMixed && workbook.getNumberOfSheets() > 2) {
@@ -208,6 +217,11 @@ public class JXLSTeamResultsSheet extends JXLSWorkbookStreamSource {
 			sheet.getHeader().setCenter(center.toString());
 		}
 		createStandardFooter(workbook);
+	}
+
+	private boolean isDmpProtocol() {
+		String templateFileName = getTemplateFileName();
+		return templateFileName != null && templateFileName.endsWith(DMP_PROTOCOL_TEMPLATE);
 	}
 
 	private void applyMeasureColumnVisibility(org.apache.poi.ss.usermodel.Sheet sheet) {

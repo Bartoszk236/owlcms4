@@ -1908,7 +1908,7 @@ public class ChampionshipTest {
                     .map(participation -> participation.getAthlete().getId()).distinct().forEach(id -> {
                         Athlete athlete = em.find(Athlete.class, id);
                         originalBirthDates.put(id, athlete.getIsoBirthDate());
-                        athlete.setYearOfBirth(2000);
+                        athlete.setYearOfBirth(2008);
                     });
             return null;
         });
@@ -1939,6 +1939,7 @@ public class ChampionshipTest {
                 assertEquals(teams.getFirst().getScore(), sheet.getRow(2).getCell(6).getNumericCellValue(), 0.0001);
                 assertEquals("DMP", sheet.getRow(3).getCell(6).getStringCellValue());
             }
+            assertDmpProtocol(senior, teams);
 
             TeamTreeItem leadingTeam = teams.getFirst();
             Group activeGroup = leadingTeam.getCountedTeamMembers().getFirst().getAthlete().getGroup();
@@ -2520,12 +2521,69 @@ public class ChampionshipTest {
 
     private static Workbook createGeneratedTeamResultsWorkbook(Championship championship, Gender gender)
             throws Exception {
+        return createGeneratedTeamResultsWorkbook(championship, gender, "TeamResults-A4.xlsx");
+    }
+
+    private static Workbook createGeneratedTeamResultsWorkbook(Championship championship, Gender gender,
+            String template) throws Exception {
         JXLSTeamResultsSheet sheet = new JXLSTeamResultsSheet(null);
-        sheet.setTemplateFileName("/templates/teamResults/TeamResults-A4.xlsx");
+        sheet.setTemplateFileName("/templates/teamResults/" + template);
         sheet.setChampionship(championship);
         sheet.setGender(gender);
         try (InputStream generatedStream = sheet.createInputStream()) {
             return WorkbookFactory.create(generatedStream);
+        }
+    }
+
+    private static void assertDmpProtocol(Championship championship, List<TeamTreeItem> teams) throws Exception {
+        try (Workbook workbook = createGeneratedTeamResultsWorkbook(championship, Gender.MF, "Protokol-DMP-PZPC-A4.xlsx")) {
+            Sheet sheet = workbook.getSheetAt(0);
+            assertEquals("Protokół DMP", sheet.getSheetName());
+            assertTrue(sheet.getPrintSetup().getLandscape());
+            assertEquals(org.apache.poi.ss.usermodel.PrintSetup.A4_PAPERSIZE, sheet.getPrintSetup().getPaperSize());
+
+            int row = 6;
+            for (TeamTreeItem team : teams) {
+                if (team.getTeamMembers().isEmpty()) {
+                    continue;
+                }
+                assertEquals(team.getName(), sheet.getRow(row).getCell(0).getStringCellValue());
+                assertEquals("RWANIE", sheet.getRow(row + 1).getCell(7).getStringCellValue());
+                assertEquals("PODRZUT", sheet.getRow(row + 1).getCell(10).getStringCellValue());
+                assertEquals("Pkt\nkońcowe", sheet.getRow(row + 1).getCell(16).getStringCellValue());
+                assertEquals(17, sheet.getRow(row + 1).getLastCellNum());
+                int firstMemberRow = row + 3;
+                Map<String, TeamTreeItem> members = team.getTeamMembers().stream()
+                        .collect(Collectors.toMap(TeamTreeItem::getName, member -> member));
+                for (int i = 0; i < members.size(); i++) {
+                    Row memberRow = sheet.getRow(firstMemberRow + i);
+                    String printedName = memberRow.getCell(4).getStringCellValue();
+                    boolean counted = printedName.endsWith(" *");
+                    String name = counted ? printedName.substring(0, printedName.length() - 2) : printedName;
+                    TeamTreeItem member = members.get(name);
+                    assertNotNull(member);
+                    assertEquals(counted, member.isCountedForTeam());
+                    assertEquals("0.000000", memberRow.getCell(14).getCellStyle().getDataFormatString());
+                    var result = member.getAthlete().getDmpResult(Competition.getCurrent().getCompetitionDate());
+                    assertEquals(result.sinclairFactor().doubleValue(), memberRow.getCell(14).getNumericCellValue(), 0.0000001);
+                    for (int attempt = 1; attempt <= 6; attempt++) {
+                        Integer weight = member.getAthlete().getActualLiftOrNull(attempt);
+                        if (weight != null) {
+                            Cell attemptCell = memberRow.getCell(6 + attempt);
+                            assertEquals(weight.doubleValue(), attemptCell.getNumericCellValue(), 0.0);
+                            assertEquals(weight < 0, workbook.getFontAt(attemptCell.getCellStyle().getFontIndexAsInt()).getStrikeout());
+                        }
+                    }
+                    if (member.isLifted() && member.isDone()) {
+                        assertEquals(result.ageBonus(), memberRow.getCell(15).getNumericCellValue(), 0.0);
+                        assertEquals(member.getScore(), memberRow.getCell(16).getNumericCellValue(), 0.0001);
+                    }
+                }
+                int totalRow = firstMemberRow + members.size();
+                assertEquals("Suma drużyny", sheet.getRow(totalRow).getCell(0).getStringCellValue());
+                assertEquals(team.getScore(), sheet.getRow(totalRow).getCell(16).getNumericCellValue(), 0.0001);
+                row = totalRow + 2;
+            }
         }
     }
 

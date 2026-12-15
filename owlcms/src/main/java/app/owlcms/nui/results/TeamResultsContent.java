@@ -501,6 +501,7 @@ public class TeamResultsContent extends BaseContent
 			        rs.setChampionship(this.championship);
 			        rs.setAgeGroupPrefix(this.ageGroupPrefix);
 			        rs.setGender(getGenderFilter() != null ? getGenderFilter().getValue() : null);
+			        rs.setTemplateFileName("/templates/teamResults/" + Competition.getCurrent().getComputedTeamResultsTemplateFileName());
 			        return rs;
 		        },
 		        "/templates/teamResults",

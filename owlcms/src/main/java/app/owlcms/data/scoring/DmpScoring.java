@@ -26,7 +26,7 @@ public final class DmpScoring {
 	private DmpScoring() {
 	}
 
-	public record Result(BigDecimal pointsPerKilogram, int ageBonus, long scoreInHundredths) {
+	public record Result(BigDecimal sinclairFactor, BigDecimal pointsPerKilogram, int ageBonus, long scoreInHundredths) {
 	}
 
 	public static long scoreInHundredths(double bodyWeight, int snatch, int cleanJerk, Gender gender,
@@ -38,7 +38,7 @@ public final class DmpScoring {
 	        Integer age, boolean foreignLoan) {
 		if (bodyWeight == null || !Double.isFinite(bodyWeight) || bodyWeight <= 0
 		        || age == null || age < 13 || (gender != Gender.M && gender != Gender.F)) {
-			return new Result(null, 0, 0);
+			return new Result(null, null, 0, 0);
 		}
 
 		double factor = Athlete.sinclairFactor(bodyWeight, SINCLAIR_COEFFICIENT, SINCLAIR_MAX_WEIGHT);
@@ -47,7 +47,7 @@ public final class DmpScoring {
 		        ? roundedFactor.multiply(BigDecimal.valueOf(WOMENS_MULTIPLIER))
 		        : roundedFactor;
 		if (snatch == 0 && cleanJerk == 0) {
-			return new Result(pointsPerKilogram, 0, 0);
+			return new Result(roundedFactor, pointsPerKilogram, 0, 0);
 		}
 
 		// Round the base Sinclair to two decimal places before applying the women's multiplier.
@@ -66,6 +66,6 @@ public final class DmpScoring {
 				ageBonus = 10;
 			}
 		}
-		return new Result(pointsPerKilogram, ageBonus, points + ageBonus * 100L);
+		return new Result(roundedFactor, pointsPerKilogram, ageBonus, points + ageBonus * 100L);
 	}
 }
